@@ -1,4 +1,8 @@
 {
   "url": "https://governor-interactive-lucas-exchange.trycloudflare.com",
-  "updatedAt": "2026-12-04 16:33"
+  "updatedAt": "2026-12-04 16:33",
+  "apkFile": "chang_dee_provider_test.apk",
+  "apkSize": 16880004,
+  "apkSha256": "8964f528eb717a3896142a533695dfe09f9099b2a9c402852791ffcaaa722793",
+  "apkUpdatedAt": "2026-12-04 17:22"
 }

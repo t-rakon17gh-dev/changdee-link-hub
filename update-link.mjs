@@ -1,60 +1,105 @@
 #!/usr/bin/env node
 /**
- * อัปเดตลิงก์ใน config.json (เช่นเมื่อ Cloudflare Quick Tunnel ได้ URL ใหม่)
+ * อัปเดต config.json ของ Link Hub
  *
- *   node update-link.mjs <URL_ใหม่>          อัปเดต config.json อย่างเดียว
- *   node update-link.mjs <URL_ใหม่> --push   อัปเดต แล้ว git add / commit / push (ต้องมี git remote)
+ *   node update-link.mjs <URL_ใหม่> [--push]
+ *       อัปเดตลิงก์ tunnel (url + updatedAt) โดยคงข้อมูล APK เดิมไว้
+ *   node update-link.mjs --apk <พาธไฟล์ APK> [--push]
+ *       คัดลอก APK มาไว้ในโฟลเดอร์นี้ (chang_dee_provider_test.apk) แล้วอัปเดต apkFile / apkSize / apkSha256 / apkUpdatedAt
+ *   ใช้ทั้งสองอย่างพร้อมกันได้: node update-link.mjs <URL_ใหม่> --apk <พาธ> --push
+ *
+ *   --push  git add (config.json + APK ถ้ามี) / commit / push (ต้องมี git remote)
  *
  * URL ต้องเป็น https:// และจะตัด path / "/" ท้ายออก เหลือแค่ origin
- * updatedAt ใช้เวลาท้องถิ่นของเครื่อง รูปแบบ "YYYY-MM-DD HH:mm"
+ * เวลาใช้เวลาท้องถิ่นของเครื่อง รูปแบบ "YYYY-MM-DD HH:mm"
+ * ค่าอื่นใน config.json ที่ไม่ได้สั่งเปลี่ยนจะคงไว้ตามเดิมเสมอ
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, copyFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const CONFIG = join(ROOT, 'config.json');
+const APK_NAME = 'chang_dee_provider_test.apk';
 
 const args = process.argv.slice(2);
 const push = args.includes('--push');
-const input = args.find(a => !a.startsWith('--'));
+const apkAt = args.indexOf('--apk');
+const apkSource = apkAt !== -1 ? args[apkAt + 1] : null;
+const input = args.find((a, i) => !a.startsWith('--') && !(apkAt !== -1 && i === apkAt + 1));
 
 function fail(msg) {
   console.error(`ผิดพลาด: ${msg}`);
   process.exit(1);
 }
 
-if (!input) {
-  fail('ต้องระบุ URL ใหม่\n  ตัวอย่าง: node update-link.mjs https://xxxx.trycloudflare.com [--push]');
+if (apkAt !== -1 && (!apkSource || apkSource.startsWith('--'))) fail('ต้องระบุพาธไฟล์ APK หลัง --apk');
+if (!input && !apkSource) {
+  fail('ต้องระบุ URL ใหม่ หรือ --apk <พาธ>\n' +
+    '  ตัวอย่าง: node update-link.mjs https://xxxx.trycloudflare.com [--push]\n' +
+    '            node update-link.mjs --apk "C:\\Users\\User PC\\chang_dee_provider\\chang_dee_provider_test.apk" [--push]');
 }
-
-let url;
-try {
-  url = new URL(input.trim());
-} catch {
-  fail(`URL ไม่ถูกต้อง: ${input}`);
-}
-if (url.protocol !== 'https:') fail('URL ต้องขึ้นต้นด้วย https://');
-const origin = url.origin;
 
 const pad = n => String(n).padStart(2, '0');
 const now = new Date();
-const updatedAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
-let previous = null;
+let config = {};
 if (existsSync(CONFIG)) {
   try {
-    previous = JSON.parse(readFileSync(CONFIG, 'utf8')).url ?? null;
+    config = JSON.parse(readFileSync(CONFIG, 'utf8')) || {};
   } catch {
-    console.warn('คำเตือน: config.json เดิมอ่านไม่ได้ จะเขียนทับใหม่');
+    fail('config.json เดิมอ่านไม่ได้ (JSON เสีย) แก้ไฟล์ก่อน เพื่อไม่ให้ข้อมูล APK หาย');
   }
 }
+const previousUrl = config.url ?? null;
+const toAdd = ['config.json'];
+const summary = [];
 
-writeFileSync(CONFIG, JSON.stringify({ url: origin, updatedAt }, null, 2) + '\n', 'utf8');
+if (input) {
+  let url;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    fail(`URL ไม่ถูกต้อง: ${input}`);
+  }
+  if (url.protocol !== 'https:') fail('URL ต้องขึ้นต้นด้วย https://');
+  config.url = url.origin;
+  config.updatedAt = stamp;
+  summary.push(`url           ${url.origin}${previousUrl && previousUrl !== url.origin ? `   (เดิม ${previousUrl})` : ''}`);
+  summary.push(`updatedAt     ${stamp}`);
+}
+
+if (apkSource) {
+  const src = resolve(apkSource);
+  if (!existsSync(src) || !statSync(src).isFile()) fail(`ไม่พบไฟล์ APK: ${src}`);
+  // ตรวจไฟล์ต้นทางก่อนคัดลอก (ไม่เขียนทับ APK เดิมด้วยไฟล์ผิด)
+  const bytes = readFileSync(src);
+  if (!/\.apk$/i.test(src) || bytes.subarray(0, 2).toString('latin1') !== 'PK') fail(`${src} ไม่ใช่ไฟล์ APK`);
+  if (bytes.length > 95 * 1024 * 1024) fail('APK ใหญ่เกิน 95 MB (GitHub รับไฟล์ไม่เกิน 100 MB)');
+  const dest = join(ROOT, APK_NAME);
+  if (src.toLowerCase() !== dest.toLowerCase()) copyFileSync(src, dest);
+  config.apkFile = APK_NAME;
+  config.apkSize = bytes.length;
+  config.apkSha256 = createHash('sha256').update(bytes).digest('hex');
+  config.apkUpdatedAt = stamp;
+  toAdd.push(APK_NAME);
+  summary.push(`apkFile       ${APK_NAME} (${(bytes.length / 1048576).toFixed(1)} MB)`);
+  summary.push(`apkSha256     ${config.apkSha256}`);
+  summary.push(`apkUpdatedAt  ${stamp}`);
+}
+
+// เรียง key ให้อ่านง่าย: ลิงก์ก่อน แล้วข้อมูล APK แล้วค่าอื่น (ถ้ามี)
+const ORDER = ['url', 'updatedAt', 'apkFile', 'apkSize', 'apkSha256', 'apkUpdatedAt'];
+const ordered = {};
+for (const k of ORDER) if (k in config) ordered[k] = config[k];
+for (const k of Object.keys(config)) if (!(k in ordered)) ordered[k] = config[k];
+
+writeFileSync(CONFIG, JSON.stringify(ordered, null, 2) + '\n', 'utf8');
 console.log('อัปเดต config.json แล้ว');
-console.log(`  url        ${origin}${previous && previous !== origin ? `   (เดิม ${previous})` : ''}`);
-console.log(`  updatedAt  ${updatedAt}`);
+for (const line of summary) console.log(`  ${line}`);
 
 if (!push) {
   console.log('\nยังไม่ได้ push ขึ้น GitHub (เพิ่ม --push เพื่อ commit และ push อัตโนมัติ)');
@@ -75,12 +120,13 @@ if (!remotes) {
 }
 
 try {
-  git('add', 'config.json');
+  git('add', ...toAdd);
   if (!git('diff', '--cached', '--name-only')) {
-    console.log('\nconfig.json ไม่มีการเปลี่ยนแปลง ไม่ต้อง commit');
+    console.log('\nไม่มีการเปลี่ยนแปลง ไม่ต้อง commit');
     process.exit(0);
   }
-  git('commit', '-m', `Update link: ${origin} (${updatedAt})`);
+  const what = [input ? `link ${config.url}` : null, apkSource ? 'test APK' : null].filter(Boolean).join(' + ');
+  git('commit', '-m', `Update ${what} (${stamp})`);
   console.log('\ncommit แล้ว กำลัง push ...');
   execFileSync('git', ['push'], { cwd: ROOT, stdio: 'inherit' });
   console.log('push สำเร็จ หน้าเว็บจะอัปเดตภายในไม่กี่นาที (ตามรอบ deploy ของ GitHub Pages / Cloudflare Pages)');

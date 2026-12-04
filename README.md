@@ -7,8 +7,11 @@
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `index.html` | หน้าเว็บ (HTML + CSS ในไฟล์เดียว) อ่าน `config.json?t=...` แสดงปุ่ม "เปิดเว็บเต็มจอ" และ "เปิดในกรอบมือถือ" |
-| `config.json` | `url` (origin ของ tunnel ไม่มี `/` ท้าย) และ `updatedAt` (`YYYY-MM-DD HH:mm`) |
-| `update-link.mjs` | อัปเดต `config.json` และ push ขึ้น GitHub (ถ้าใส่ `--push`) |
+| `config.json` | `url` (origin ของ tunnel ไม่มี `/` ท้าย), `updatedAt` (`YYYY-MM-DD HH:mm`) และข้อมูล APK: `apkFile`, `apkSize` (ไบต์), `apkSha256`, `apkUpdatedAt` |
+| `chang_dee_provider_test.apk` | APK ทดสอบล่าสุด (debug) ให้ดาวน์โหลดจากหน้าเว็บ |
+| `update-link.mjs` | อัปเดต `config.json` (ลิงก์ / APK) และ push ขึ้น GitHub (ถ้าใส่ `--push`) |
+
+แอป Android (โหมด Link Hub) อ่าน `url` จาก `config.json` นี้เองทุกครั้งที่เปิดแอป
 
 ทดลองดูบนเครื่องก่อน (ต้องเปิดผ่าน http เพราะเปิดไฟล์ตรงๆ แบบ `file://` จะอ่าน `config.json` ไม่ได้):
 
@@ -47,11 +50,28 @@ node update-link.mjs https://<ชื่อใหม่>.trycloudflare.com --push
 ```
 
 - สคริปต์ตรวจว่าเป็น `https://` ตัด path / `/` ท้ายออก และใส่ `updatedAt` เป็นเวลาปัจจุบันของเครื่อง
+- คงข้อมูล APK เดิมใน `config.json` ไว้เสมอ (แก้เฉพาะ `url` และ `updatedAt`)
 - `--push` จะรัน `git add config.json`, `git commit` และ `git push` ให้ (ต้องตั้ง git remote ไว้แล้ว)
+- ปกติไม่ต้องรันเอง: `npm run tunnel` ในโปรเจกต์หลักรันคำสั่งนี้ให้ทันทีที่ได้ URL ใหม่
 - ไม่ใส่ `--push` = แก้ `config.json` อย่างเดียว ตรวจแล้วค่อย commit เอง
 - หน้าเว็บอัปเดตภายในประมาณ 1-2 นาทีหลัง push และ `index.html` แนบ `?t=` ตอนโหลด `config.json` จึงไม่ติดแคชเก่า
 
+## อัปเดต APK ทดสอบ (เมื่อบิลด์ APK ใหม่)
+
+```
+cd "C:\Users\User PC\changdee-link-hub"
+node update-link.mjs --apk "C:\Users\User PC\chang_dee_provider\chang_dee_provider_test.apk" --push
+```
+
+- ตรวจว่าเป็นไฟล์ `.apk` จริงก่อนคัดลอก (ไม่เขียนทับไฟล์เดิมด้วยไฟล์ผิด) และไม่เกิน 95 MB (GitHub รับไฟล์ละไม่เกิน 100 MB)
+- คัดลอกเป็น `chang_dee_provider_test.apk` แล้วบันทึกขนาด, SHA-256 และเวลาใน `config.json` คงค่า `url` เดิมไว้
+- หน้าเว็บลิงก์ไฟล์ด้วย `?v=<SHA-256 12 ตัวแรก>` ผู้ใช้จึงได้ไฟล์ใหม่ทันทีหลัง deploy ไม่ติดแคช
+- ทุกเวอร์ชันที่ push จะอยู่ในประวัติ git ของ repo (ขนาด repo โตขึ้นประมาณ 16 MB ต่อครั้ง)
+  อัปเดต APK เฉพาะเมื่อแก้โค้ดแอปจริง (เปลี่ยน URL ของ tunnel ไม่ต้องอัปเดต APK)
+
 ข้อควรรู้:
 - ลิงก์ทดสอบใช้ได้เฉพาะตอนที่เครื่องเซิร์ฟเวอร์เปิดอยู่ และ `php artisan serve` (พอร์ต 8000) กับ cloudflared ยังทำงาน
-- แอป APK ไม่ได้อ่านลิงก์จากหน้านี้ ถ้า URL ของ tunnel เปลี่ยน ต้องบิลด์ APK ใหม่ในโปรเจกต์หลัก (`mobile-app`: `node scripts/set-server.mjs <URL ใหม่>` แล้ว `npm run apk`)
+- แอป APK (โหมด Link Hub) อ่าน `url` จาก `config.json` นี้เอง URL ของ tunnel เปลี่ยนจึงไม่ต้องบิลด์ APK ใหม่
+  แอปรับเฉพาะ `https://<ชื่อ>.trycloudflare.com` ห้ามใส่โดเมนอื่นใน `url` (แอปจะแจ้งว่าข้อมูลการเชื่อมต่อไม่ถูกต้อง)
+- APK ในโฟลเดอร์นี้เป็น debug build สำหรับทีมทดสอบเท่านั้น repo เป็น Public ทุกคนที่มีลิงก์ดาวน์โหลดได้
 - ห้ามใช้อีโมจิในไฟล์ของโปรเจกต์นี้ (ข้อกำหนดเดียวกับโปรเจกต์หลัก)
