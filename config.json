@@ -2,7 +2,14 @@
   "url": "https://changdee-provider.onrender.com",
   "updatedAt": "2026-12-05 13:09",
   "apkFile": "chang_dee_provider_test.apk",
-  "apkSize": 16880004,
-  "apkSha256": "a3081fd5a036e515318d6a234ce4e7ca4e5e9c547820cc5f8411d510f4fb6737",
-  "apkUpdatedAt": "2026-12-05 13:09"
+  "apkSize": 16889492,
+  "apkSha256": "7ba67a02abb589e00a6a427518aaa1acfb806629ab23505a5cd1363c18e2d599",
+  "apkUpdatedAt": "2026-12-05 13:28",
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "minVersionCode": 1,
+  "releaseNotes": [
+    "อัปเดตแอปได้ในตัว ไม่ต้องดาวน์โหลดจากหน้าเว็บ",
+    "เชื่อมต่อเซิร์ฟเวอร์จริงบน Render"
+  ]
 }

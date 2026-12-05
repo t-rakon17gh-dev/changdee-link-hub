@@ -11,6 +11,15 @@
  *   --force ยอมเปลี่ยนจากเซิร์ฟเวอร์จริง (โดเมนที่ไม่ใช่ trycloudflare.com) กลับเป็นลิงก์ tunnel
  *   --push  git add (config.json + APK ถ้ามี) / commit / push (ต้องมี git remote)
  *
+ * ข้อมูลเวอร์ชันสำหรับอัปเดตแอปในตัว (ใช้คู่กับ --apk, ปกติ mobile-app/scripts/build-apk.mjs ส่งมาให้เอง)
+ *   --version-code N        versionCode ของ APK (แอปเทียบกับเวอร์ชันที่ติดตั้งอยู่)
+ *   --version-name 1.2.0    versionName ที่แสดงในหน้าอัปเดต
+ *   --notes "ข้อ 1|ข้อ 2"    สิ่งที่อัปเดต -> releaseNotes (ไม่ใส่ = ล้างรายการเดิม แอปแสดงข้อความทั่วไปแทน)
+ *   --mandatory             อัปเดตบังคับ: minVersionCode = versionCode นี้ (เครื่องที่เก่ากว่าต้องอัปเดตก่อนใช้งาน)
+ *   --reason "ข้อความ"       mandatoryReason เหตุผลที่ต้องอัปเดต (แสดงในหน้าอัปเดตบังคับ)
+ *   ไม่ใส่ --mandatory: minVersionCode คงค่าเดิม (เครื่องที่ต่ำกว่าค่าเดิมยังถูกบังคับเหมือนเดิม)
+ *   ใส่ --apk แต่ไม่ใส่ --version-code: ลบข้อมูลเวอร์ชันออก (แอปจะไม่เสนออัปเดตจนกว่าจะ build ผ่าน build-apk.mjs)
+ *
  * URL ต้องเป็น https:// และจะตัด path / "/" ท้ายออก เหลือแค่ origin
  * เวลาใช้เวลาท้องถิ่นของเครื่อง รูปแบบ "YYYY-MM-DD HH:mm"
  * ค่าอื่นใน config.json ที่ไม่ได้สั่งเปลี่ยนจะคงไว้ตามเดิมเสมอ
@@ -30,7 +39,18 @@ const push = args.includes('--push');
 const force = args.includes('--force');
 const apkAt = args.indexOf('--apk');
 const apkSource = apkAt !== -1 ? args[apkAt + 1] : null;
-const input = args.find((a, i) => !a.startsWith('--') && !(apkAt !== -1 && i === apkAt + 1));
+// ตัวเลือกที่มีค่าตามหลัง: ค่านั้นไม่ใช่ URL
+const VALUE_OPTS = ['--apk', '--version-code', '--version-name', '--notes', '--reason'];
+const valueOf = name => {
+  const i = args.indexOf(name);
+  return i !== -1 && args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : null;
+};
+const input = args.find((a, i) => !a.startsWith('--') && !(i > 0 && VALUE_OPTS.includes(args[i - 1])));
+const versionCode = valueOf('--version-code');
+const versionName = valueOf('--version-name');
+const notes = valueOf('--notes');
+const mandatory = args.includes('--mandatory');
+const reason = valueOf('--reason');
 
 function fail(msg) {
   console.error(`ผิดพลาด: ${msg}`);
@@ -97,10 +117,38 @@ if (apkSource) {
   summary.push(`apkFile       ${APK_NAME} (${(bytes.length / 1048576).toFixed(1)} MB)`);
   summary.push(`apkSha256     ${config.apkSha256}`);
   summary.push(`apkUpdatedAt  ${stamp}`);
+
+  // ข้อมูลเวอร์ชัน (อัปเดตแอปในตัว ดู mobile-app/www/loader.js)
+  if (versionCode) {
+    const code = Number(versionCode);
+    if (!Number.isInteger(code) || code < 1) fail('--version-code ต้องเป็นจำนวนเต็มบวก');
+    if (Number(config.versionCode) >= code) fail(`--version-code ${code} ต้องมากกว่าเวอร์ชันเดิมใน config.json (${config.versionCode})`);
+    if (versionName && !/^\d+(\.\d+){0,3}$/.test(versionName)) fail('--version-name ต้องเป็นตัวเลขคั่นด้วยจุด เช่น 1.2.0');
+    config.versionCode = code;
+    config.versionName = versionName || String(code);
+    config.releaseNotes = notes ? notes.split('|').map(s => s.trim()).filter(Boolean).slice(0, 5) : [];
+    if (mandatory) {
+      config.minVersionCode = code;
+      config.mandatoryReason = reason || '';
+    } else if (!config.minVersionCode) {
+      config.minVersionCode = 1;
+    }
+    // ไม่ใส่ --mandatory: minVersionCode / mandatoryReason เดิมคงไว้ (ยังใช้กับเครื่องที่ต่ำกว่า minVersionCode เดิม)
+    delete config.mandatory;
+    summary.push(`version       ${config.versionName} (versionCode ${code})`);
+    summary.push(`minVersion    ${config.minVersionCode}${mandatory ? '  (อัปเดตบังคับ)' : ''}`);
+    summary.push(`releaseNotes  ${config.releaseNotes.length ? config.releaseNotes.join(' / ') : '-'}`);
+  } else {
+    for (const k of ['versionCode', 'versionName', 'minVersionCode', 'releaseNotes', 'mandatory', 'mandatoryReason']) delete config[k];
+    summary.push('version       ไม่ได้ระบุ --version-code: ลบข้อมูลเวอร์ชัน (แอปจะไม่เสนออัปเดต)');
+  }
+} else if (versionCode || notes || mandatory) {
+  fail('--version-code / --notes / --mandatory ใช้คู่กับ --apk เท่านั้น');
 }
 
-// เรียง key ให้อ่านง่าย: ลิงก์ก่อน แล้วข้อมูล APK แล้วค่าอื่น (ถ้ามี)
-const ORDER = ['url', 'updatedAt', 'apkFile', 'apkSize', 'apkSha256', 'apkUpdatedAt'];
+// เรียง key ให้อ่านง่าย: ลิงก์ก่อน แล้วข้อมูล APK แล้วเวอร์ชัน แล้วค่าอื่น (ถ้ามี)
+const ORDER = ['url', 'updatedAt', 'apkFile', 'apkSize', 'apkSha256', 'apkUpdatedAt',
+  'versionCode', 'versionName', 'minVersionCode', 'mandatoryReason', 'releaseNotes'];
 const ordered = {};
 for (const k of ORDER) if (k in config) ordered[k] = config[k];
 for (const k of Object.keys(config)) if (!(k in ordered)) ordered[k] = config[k];
@@ -133,7 +181,7 @@ try {
     console.log('\nไม่มีการเปลี่ยนแปลง ไม่ต้อง commit');
     process.exit(0);
   }
-  const what = [input ? `link ${config.url}` : null, apkSource ? 'test APK' : null].filter(Boolean).join(' + ');
+  const what = [input ? `link ${config.url}` : null, apkSource ? (config.versionName ? `test APK ${config.versionName}` : 'test APK') : null].filter(Boolean).join(' + ');
   git('commit', '-m', `Update ${what} (${stamp})`);
   console.log('\ncommit แล้ว กำลัง push ...');
   execFileSync('git', ['push'], { cwd: ROOT, stdio: 'inherit' });
