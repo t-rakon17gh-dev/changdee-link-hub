@@ -8,6 +8,7 @@
  *       คัดลอก APK มาไว้ในโฟลเดอร์นี้ (chang_dee_provider_test.apk) แล้วอัปเดต apkFile / apkSize / apkSha256 / apkUpdatedAt
  *   ใช้ทั้งสองอย่างพร้อมกันได้: node update-link.mjs <URL_ใหม่> --apk <พาธ> --push
  *
+ *   --force ยอมเปลี่ยนจากเซิร์ฟเวอร์จริง (โดเมนที่ไม่ใช่ trycloudflare.com) กลับเป็นลิงก์ tunnel
  *   --push  git add (config.json + APK ถ้ามี) / commit / push (ต้องมี git remote)
  *
  * URL ต้องเป็น https:// และจะตัด path / "/" ท้ายออก เหลือแค่ origin
@@ -26,6 +27,7 @@ const APK_NAME = 'chang_dee_provider_test.apk';
 
 const args = process.argv.slice(2);
 const push = args.includes('--push');
+const force = args.includes('--force');
 const apkAt = args.indexOf('--apk');
 const apkSource = apkAt !== -1 ? args[apkAt + 1] : null;
 const input = args.find((a, i) => !a.startsWith('--') && !(apkAt !== -1 && i === apkAt + 1));
@@ -66,6 +68,12 @@ if (input) {
     fail(`URL ไม่ถูกต้อง: ${input}`);
   }
   if (url.protocol !== 'https:') fail('URL ต้องขึ้นต้นด้วย https://');
+  // ตอนนี้ชี้เซิร์ฟเวอร์จริง (ไม่ใช่ tunnel ชั่วคราว) อยู่: ไม่ยอมเปลี่ยนกลับเป็นลิงก์ tunnel เว้นแต่สั่ง --force
+  const isTunnel = u => /\.trycloudflare\.com$/i.test(new URL(u).hostname);
+  if (previousUrl && !isTunnel(previousUrl) && isTunnel(url.origin) && !force) {
+    fail(`Link Hub ชี้เซิร์ฟเวอร์จริงอยู่ (${previousUrl}) ไม่เปลี่ยนเป็นลิงก์ tunnel ${url.origin}\n` +
+      '  ถ้าต้องการเปลี่ยนจริงๆ ใส่ --force');
+  }
   config.url = url.origin;
   config.updatedAt = stamp;
   summary.push(`url           ${url.origin}${previousUrl && previousUrl !== url.origin ? `   (เดิม ${previousUrl})` : ''}`);

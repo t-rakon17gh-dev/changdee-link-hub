@@ -79,6 +79,9 @@ node update-link.mjs --apk "C:\Users\User PC\chang_dee_provider\chang_dee_provid
 ข้อควรรู้:
 - ลิงก์ทดสอบใช้ได้เฉพาะตอนที่เครื่องเซิร์ฟเวอร์เปิดอยู่ และ `php artisan serve` (พอร์ต 8000) กับ cloudflared ยังทำงาน
 - แอป APK (โหมด Link Hub) อ่าน `url` จาก `config.json` นี้เอง URL ของ tunnel เปลี่ยนจึงไม่ต้องบิลด์ APK ใหม่
-  แอปรับเฉพาะ `https://<ชื่อ>.trycloudflare.com` ห้ามใส่โดเมนอื่นใน `url` (แอปจะแจ้งว่าข้อมูลการเชื่อมต่อไม่ถูกต้อง)
+  แอปรับเฉพาะ `https://<ชื่อ>.trycloudflare.com` และ `https://changdee-provider.onrender.com` (เซิร์ฟเวอร์จริงบน Render, APK ตั้งแต่ 5 ธ.ค. 2026)
+  ห้ามใส่โดเมนอื่นใน `url` (แอปจะแจ้งว่าข้อมูลการเชื่อมต่อไม่ถูกต้อง) / APK รุ่นก่อน 5 ธ.ค. 2026 รับเฉพาะ trycloudflare.com
+- ตอนนี้ `url` ชี้เซิร์ฟเวอร์จริงบน Render: `update-link.mjs` และ `npm run tunnel` จะไม่เปลี่ยนกลับเป็นลิงก์ tunnel เอง
+  ถ้าต้องการเปลี่ยนจริงๆ ใช้ `node update-link.mjs <URL> --force --push` หรือ `npm run tunnel -- --hub`
 - APK ในโฟลเดอร์นี้เป็น debug build สำหรับทีมทดสอบเท่านั้น repo เป็น Public ทุกคนที่มีลิงก์ดาวน์โหลดได้
 - ห้ามใช้อีโมจิในไฟล์ของโปรเจกต์นี้ (ข้อกำหนดเดียวกับโปรเจกต์หลัก)
