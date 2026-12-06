@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.apk binary
+*.mp4 binary
+*.jpg binary
