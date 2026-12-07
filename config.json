@@ -2,13 +2,14 @@
   "url": "https://changdee-provider.onrender.com",
   "updatedAt": "2026-12-05 13:09",
   "apkFile": "chang_dee_provider_test.apk",
-  "apkSize": 16889496,
-  "apkSha256": "fd8cfd042786939884c49a19e2809c89b5ead970bc7a46705455f735b78a3eb2",
-  "apkUpdatedAt": "2026-12-05 14:42",
-  "versionCode": 3,
-  "versionName": "1.2.0",
+  "apkSize": 18011383,
+  "apkSha256": "51d010be41b565dcf6a8d39ac48019935e2c1923e9a31eb6975993e1fc24bf57",
+  "apkUpdatedAt": "2026-12-07 13:07",
+  "versionCode": 4,
+  "versionName": "1.3.0",
   "minVersionCode": 1,
   "releaseNotes": [
-    "ปุ่มย้อนกลับของเครื่องในหน้าเข้าสู่ระบบ ออกจากแอปทันที"
+    "แจ้งเตือนแชทพร้อมเสียงตอนพับจอ",
+    "พิมพ์ด้วยเสียงในห้องแชท"
   ]
 }
