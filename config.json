@@ -2,13 +2,13 @@
   "url": "https://changdee-provider.onrender.com",
   "updatedAt": "2026-12-05 13:09",
   "apkFile": "chang_dee_provider_test.apk",
-  "apkSize": 18030163,
-  "apkSha256": "104042fba2cbbb83044d9ecd4441eddc07caac7515bb6192c1df890a68a5d628",
-  "apkUpdatedAt": "2026-12-08 09:52",
-  "versionCode": 8,
-  "versionName": "1.4.2",
+  "apkSize": 18030171,
+  "apkSha256": "5c349e075f6147144777ca22ef100513b2bdac80881264782d0dd59fec986e11",
+  "apkUpdatedAt": "2026-12-08 10:24",
+  "versionCode": 9,
+  "versionName": "1.4.3",
   "minVersionCode": 1,
   "releaseNotes": [
-    "แก้ปัญหาออกจากระบบเมื่อปัดปิดแอป และปรับปรุงความเร็วการแจ้งเตือน"
+    "อัปเดตการตั้งค่าการแจ้งเตือน Firebase"
   ]
 }
