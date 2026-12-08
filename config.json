@@ -3,12 +3,12 @@
   "updatedAt": "2026-12-05 13:09",
   "apkFile": "chang_dee_provider_test.apk",
   "apkSize": 18030163,
-  "apkSha256": "f428758969a35f3931d9fa0549ea032ab08ebf78cea7cf05e3df8396d182f55d",
-  "apkUpdatedAt": "2026-12-07 22:12",
-  "versionCode": 7,
-  "versionName": "1.4.1",
+  "apkSha256": "104042fba2cbbb83044d9ecd4441eddc07caac7515bb6192c1df890a68a5d628",
+  "apkUpdatedAt": "2026-12-08 09:52",
+  "versionCode": 8,
+  "versionName": "1.4.2",
   "minVersionCode": 1,
   "releaseNotes": [
-    "แก้ไขการแจ้งเตือนสายเรียกเข้าขณะล็อกหน้าจอ เพิ่มระบบเชื่อมต่อสายอัตโนมัติเมื่อสลับเครือข่าย และปรับปรุงหน้าโปรไฟล์ช่าง"
+    "แก้ปัญหาออกจากระบบเมื่อปัดปิดแอป และปรับปรุงความเร็วการแจ้งเตือน"
   ]
 }
